@@ -1,4 +1,35 @@
 
+      - name: Fix Java Kotlin compatibility
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          p = Path(os.environ["PROJECT_DIR"]) / "app" / "build.gradle.kts"
+          s = p.read_text()
+
+          if "compileOptions" in s:
+              s = re.sub(
+                  r'(sourceCompatibility\s*=\s*JavaVersion\.)VERSION_1_8',
+                  r'\1VERSION_17', s)
+              s = re.sub(
+                  r'(targetCompatibility\s*=\s*JavaVersion\.)VERSION_1_8',
+                  r'\1VERSION_17', s)
+          else:
+              s = s.replace(
+                  "android {",
+                  """android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }""",
+                  1
+              )
+
+          p.write_text(s)
+          PY
+
 name: Build Kora Live APK
 
 on:
