@@ -1,35 +1,4 @@
 
-      - name: Fix Java Kotlin compatibility
-        run: |
-          python3 - <<'PY'
-          import os
-          import re
-          from pathlib import Path
-
-          p = Path(os.environ["PROJECT_DIR"]) / "app" / "build.gradle.kts"
-          s = p.read_text()
-
-          if "compileOptions" in s:
-              s = re.sub(
-                  r'(sourceCompatibility\s*=\s*JavaVersion\.)VERSION_1_8',
-                  r'\1VERSION_17', s)
-              s = re.sub(
-                  r'(targetCompatibility\s*=\s*JavaVersion\.)VERSION_1_8',
-                  r'\1VERSION_17', s)
-          else:
-              s = s.replace(
-                  "android {",
-                  """android {
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }""",
-                  1
-              )
-
-          p.write_text(s)
-          PY
-
 name: Build Kora Live APK
 
 on:
@@ -52,7 +21,7 @@ jobs:
           unzip -o KoraLiveAndroid_Source_v2.zip -d extracted
           PROJECT_DIR=$(find extracted -name settings.gradle.kts -printf '%h\n' | head -n 1)
           if [ -z "$PROJECT_DIR" ]; then
-            echo "Android project not found in ZIP"
+            echo "Android project not found"
             exit 1
           fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
@@ -67,6 +36,37 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Fix Java compatibility
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          p = Path(os.environ["PROJECT_DIR"]) / "app" / "build.gradle.kts"
+          s = p.read_text()
+
+          if re.search(r'compileOptions\s*\{', s):
+              s = re.sub(
+                  r'sourceCompatibility\s*=\s*JavaVersion\.VERSION_1_8',
+                  'sourceCompatibility = JavaVersion.VERSION_17', s)
+              s = re.sub(
+                  r'targetCompatibility\s*=\s*JavaVersion\.VERSION_1_8',
+                  'targetCompatibility = JavaVersion.VERSION_17', s)
+          else:
+              s = s.replace(
+                  'android {',
+                  '''android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }''',
+                  1
+              )
+
+          p.write_text(s)
+          PY
 
       - name: Build APK
         run: |
