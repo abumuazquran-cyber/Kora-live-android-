@@ -37,17 +37,18 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Fix Java compatibility
+      - name: Fix Java and Kotlin compatibility
         run: |
           python3 - <<'PY'
           import os
           import re
           from pathlib import Path
 
-          p = Path(os.environ["PROJECT_DIR"]) / "app" / "build.gradle.kts"
+          project = Path(os.environ["PROJECT_DIR"])
+          p = project / "app" / "build.gradle.kts"
           s = p.read_text()
 
-          if re.search(r'compileOptions\s*\{', s):
+          if "compileOptions" in s:
               s = re.sub(
                   r'sourceCompatibility\s*=\s*JavaVersion\.VERSION_1_8',
                   'sourceCompatibility = JavaVersion.VERSION_17', s)
@@ -56,16 +57,31 @@ jobs:
                   'targetCompatibility = JavaVersion.VERSION_17', s)
           else:
               s = s.replace(
-                  'android {',
-                  '''android {
+                  "android {",
+                  """android {
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
                   targetCompatibility = JavaVersion.VERSION_17
-              }''',
+              }""",
+                  1
+              )
+
+          s = re.sub(
+              r'jvmTarget\s*=\s*"[^"]+"',
+              'jvmTarget = "17"', s)
+
+          if "kotlinOptions" not in s:
+              s = s.replace(
+                  "android {",
+                  """android {
+              kotlinOptions {
+                  jvmTarget = "17"
+              }""",
                   1
               )
 
           p.write_text(s)
+          print("Java and Kotlin targets set to 17")
           PY
 
       - name: Build APK
@@ -78,3 +94,4 @@ jobs:
         with:
           name: KoraLive-APK
           path: extracted/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
